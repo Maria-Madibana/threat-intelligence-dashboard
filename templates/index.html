@@ -1,95 +1,177 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Threat Intelligence Dashboard</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #0a0e1a; color: #e0e0e0; font-family: 'Courier New', monospace; }
-        .header { background: #0d1117; padding: 20px 40px; border-bottom: 1px solid #1f6feb; }
-        .header h1 { color: #58a6ff; font-size: 24px; }
-        .header p { color: #8b949e; font-size: 13px; margin-top: 4px; }
-        .container { padding: 30px 40px; }
-        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 30px; }
-        .stat-card { background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 20px; text-align: center; }
-        .stat-card .number { font-size: 32px; font-weight: bold; margin-bottom: 6px; }
-        .stat-card .label { font-size: 12px; color: #8b949e; }
-        .clean { color: #3fb950; }
-        .low { color: #d29922; }
-        .medium { color: #f85149; }
-        .high { color: #ff0000; }
-        table { width: 100%; border-collapse: collapse; background: #0d1117; border-radius: 8px; overflow: hidden; }
-        th { background: #161b22; padding: 12px 16px; text-align: left; font-size: 12px; color: #8b949e; text-transform: uppercase; border-bottom: 1px solid #21262d; }
-        td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #21262d; }
-        tr:last-child td { border-bottom: none; }
-        .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; }
-        .badge-clean { background: #1a4a2e; color: #3fb950; }
-        .badge-low { background: #3a2a0a; color: #d29922; }
-        .badge-medium { background: #3a1a0a; color: #f85149; }
-        .badge-high { background: #3a0a0a; color: #ff4444; }
-        .section-title { font-size: 16px; color: #58a6ff; margin-bottom: 16px; }
-        .timestamp { color: #8b949e; font-size: 12px; margin-bottom: 20px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Threat Intelligence Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --line: #334155; --text: #e2e8f0; --muted: #94a3b8;
+      --high: #ef4444; --medium: #f97316; --low: #eab308; --clean: #22c55e; --grey: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { margin: 0 0 4px; font-size: 1.7rem; }
+    .sub { color: var(--muted); margin: 0 0 24px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+             padding: 18px; margin-bottom: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+    textarea, input[type=file] { width: 100%; background: var(--bg); color: var(--text);
+             border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; }
+    textarea { min-height: 90px; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 700px) { .row { grid-template-columns: 1fr; } }
+    .hint { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+    button, .btn { background: #3b82f6; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px;
+             font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+    button:hover, .btn:hover { background: #2563eb; }
+    .btn.alt { background: var(--line); }
+    .btn.alt:hover { background: #475569; }
+    .error { background: #450a0a; border: 1px solid var(--high); color: #fecaca;
+             padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+            padding: 14px; text-align: center; border-top: 4px solid var(--grey); }
+    .card .num { font-size: 1.8rem; font-weight: 700; }
+    .card .lbl { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+    .card.high { border-top-color: var(--high); } .card.medium { border-top-color: var(--medium); }
+    .card.low { border-top-color: var(--low); }   .card.clean { border-top-color: var(--clean); }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .meta { color: var(--muted); font-size: .9rem; }
+    #map { height: 380px; border-radius: 8px; border: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+    .tablewrap { overflow-x: auto; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; color: #0f172a; }
+    .badge.high { background: var(--high); } .badge.medium { background: var(--medium); }
+    .badge.low { background: var(--low); }   .badge.clean { background: var(--clean); }
+    .badge.private, .badge.unknown { background: var(--grey); color: #fff; }
+    .ip { font-family: ui-monospace, Consolas, monospace; }
+    .note { color: var(--muted); font-size: .8rem; }
+    .warn { color: #fde68a; font-size: .9rem; margin-top: 10px; }
+  </style>
 </head>
 <body>
-    <div class="header">
-        <h1>🛡️ Threat Intelligence Dashboard</h1>
-        <p>Created by: Madibana Maria | BCIS Student, University of the Free State</p>
+<div class="wrap">
+  <h1>Threat Intelligence Dashboard</h1>
+  <p class="sub">Check IP addresses against AbuseIPDB. Paste IPs or upload a log file.</p>
+
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  <form class="panel" action="{{ url_for('scan') }}" method="post" enctype="multipart/form-data">
+    <div class="row">
+      <div>
+        <label for="ips">Paste IP addresses</label>
+        <textarea id="ips" name="ips" placeholder="8.8.8.8&#10;185.220.101.4&#10;or paste log lines"></textarea>
+        <div class="hint">Separate with spaces, commas or new lines. You can paste log lines too.</div>
+      </div>
+      <div>
+        <label for="logfile">Or upload a log file</label>
+        <input id="logfile" type="file" name="logfile" accept=".log,.txt,.csv">
+        <div class="hint">auth.log, firewall log, web server log. Max 2 MB. Up to {{ max_ips }} public IPs are checked per scan, starting with the ones that appear most.</div>
+      </div>
     </div>
-    <div class="container">
-        <p class="timestamp">Last scan: {{ timestamp }}</p>
-        <div class="stats">
-            <div class="stat-card">
-                <div class="number" style="color:#58a6ff">{{ total }}</div>
-                <div class="label">IPs Checked</div>
-            </div>
-            <div class="stat-card">
-                <div class="number clean">{{ clean }}</div>
-                <div class="label">Clean</div>
-            </div>
-            <div class="stat-card">
-                <div class="number low">{{ low }}</div>
-                <div class="label">Low Risk</div>
-            </div>
-            <div class="stat-card">
-                <div class="number high">{{ high }}</div>
-                <div class="label">High Risk</div>
-            </div>
-        </div>
-        <p class="section-title">IP Threat Analysis</p>
-        <table>
-            <thead>
-                <tr>
-                    <th>IP Address</th>
-                    <th>Country</th>
-                    <th>Abuse Score</th>
-                    <th>Total Reports</th>
-                    <th>Risk Level</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for result in results %}
-                <tr>
-                    <td>{{ result.ip }}</td>
-                    <td>{{ result.country or "Local" }}</td>
-                    <td>{{ result.score }}/100</td>
-                    <td>{{ result.reports }}</td>
-                    <td>
-                        {% if result.risk == "CLEAN" %}
-                            <span class="badge badge-clean">✅ CLEAN</span>
-                        {% elif result.risk == "LOW RISK" %}
-                            <span class="badge badge-low">⚠️ LOW RISK</span>
-                        {% elif result.risk == "MEDIUM RISK" %}
-                            <span class="badge badge-medium">🔶 MEDIUM RISK</span>
-                        {% else %}
-                            <span class="badge badge-high">🚨 HIGH RISK</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <p><button type="submit">Run scan</button></p>
+  </form>
+
+  {% if scan %}
+  {% set s = scan.stats %}
+  <div class="bar">
+    <div class="meta">Source: <strong>{{ scan.source }}</strong> &middot; {{ scan.timestamp }}</div>
+    <div>
+      <a class="btn alt" href="{{ url_for('export_csv', scan_id=scan.id) }}">Download CSV</a>
+      <a class="btn alt" href="{{ url_for('export_pdf', scan_id=scan.id) }}">Download PDF</a>
     </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="num">{{ s.found }}</div><div class="lbl">IPs found</div></div>
+    <div class="card high"><div class="num">{{ s.high }}</div><div class="lbl">High risk</div></div>
+    <div class="card medium"><div class="num">{{ s.medium }}</div><div class="lbl">Medium risk</div></div>
+    <div class="card low"><div class="num">{{ s.low }}</div><div class="lbl">Low risk</div></div>
+    <div class="card clean"><div class="num">{{ s.clean }}</div><div class="lbl">Clean</div></div>
+    <div class="card"><div class="num">{{ s.private }}</div><div class="lbl">Private</div></div>
+  </div>
+
+  {% if s.skipped %}<div class="warn">{{ s.skipped }} public IP(s) were not checked because of the {{ max_ips }}-IP limit.</div>{% endif %}
+  {% if s.unknown %}<div class="warn">{{ s.unknown }} IP(s) could not be checked. See the Note column.</div>{% endif %}
+
+   <div class="panel" style="margin-top:16px">
+    <label>South Africa: where the IPs come from</label>
+    <div id="map"></div>
+    <div class="hint">Each dot is a province. Grey means no IPs. Colour shows the worst risk in that province. Click a dot to see its IPs.
+      Province is worked out from the IP address, so it shows the area of the internet provider and can be wrong for mobile networks.
+      {% if scan.outside %}<br>{{ scan.outside }} IP(s) are from outside South Africa and are not on the map (they are still in the table).{% endif %}
+      {% if scan.unplaced %}<br>{{ scan.unplaced }} South African IP(s) have no province and are not on the map.{% endif %}</div>
+  </div>
+
+  <div class="panel">
+    <label>Results (highest risk first)</label>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>IP address</th><th>Risk</th><th>Score</th><th>Country</th><th>Province</th><th>Reports</th><th>Seen in log</th><th>ISP</th><th>Last reported</th><th>Note</th></tr></thead>
+        <tbody>
+        {% for r in scan.results %}
+          <tr>
+            <td class="ip">{{ r.ip }}</td>
+            <td><span class="badge {{ r.risk_class }}">{{ r.risk }}</span></td>
+            <td>{% if r.risk in ('PRIVATE', 'UNKNOWN') %}-{% else %}{{ r.score }}/100{% endif %}</td>
+            <td>{{ r.country or '-' }}</td>
+            <td>{{ r.province or '-' }}</td>
+            <td>{{ r.reports }}</td>
+            <td>{{ r.count }}</td>
+            <td>{{ r.isp or '-' }}</td>
+            <td>{{ r.last_reported or '-' }}</td>
+            <td class="note">{{ r.note }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const markers = {{ scan.map | tojson }};
+    const colours = { high: "#ef4444", medium: "#f97316", low: "#eab308", clean: "#22c55e", none: "#64748b" };
+    const map = L.map("map", { minZoom: 5, maxBounds: [[-39, 10], [-17, 40]] });
+    map.fitBounds([[-35.2, 16.2], [-22, 33.2]]);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 9, attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    markers.forEach(m => {
+      const colour = colours[m.worst_class] || colours.none;
+      const circle = L.circleMarker([m.lat, m.lng], {
+        radius: m.count ? 10 + Math.min(m.count, 20) : 6,
+        color: colour, fillColor: colour, fillOpacity: m.count ? 0.6 : 0.4, weight: 2
+      }).addTo(map);
+      circle.bindTooltip(m.name + (m.count ? " (" + m.count + ")" : ""),
+                         { permanent: true, direction: "bottom", offset: [0, 6] });
+      if (m.count) {
+        // Build the popup with text nodes so nothing from the data is run as HTML
+        const box = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = m.name + " (" + m.count + " IP" + (m.count > 1 ? "s" : "") + ")";
+        box.appendChild(title);
+        m.ips.slice(0, 10).forEach(text => {
+          const line = document.createElement("div");
+          line.textContent = text;
+          box.appendChild(line);
+        });
+        if (m.ips.length > 10) {
+          const more = document.createElement("div");
+          more.textContent = "+ " + (m.ips.length - 10) + " more";
+          box.appendChild(more);
+        }
+        circle.bindPopup(box);
+      }
+    });
+  </script>
+  {% endif %}
+</div>
 </body>
 </html>
